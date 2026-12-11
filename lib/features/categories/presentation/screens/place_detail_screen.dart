@@ -317,8 +317,10 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
   }
 
   /// Alto de la foto de cabecera (igual en la carga y en el contenido).
+  /// Más baja desde el 11-12-2026 (antes 60 % de la pantalla): la foto
+  /// ocupaba casi toda la vista y había que bajar para leer la ficha.
   double _heroHeight(BuildContext context) =>
-      (MediaQuery.sizeOf(context).height * 0.6).clamp(380.0, 600.0);
+      (MediaQuery.sizeOf(context).height * 0.38).clamp(260.0, 340.0);
 
   /// El lugar tal como está en las listas ya cargadas, si está. Se lee sin
   /// suscribirse: no dispara cargas nuevas ni reconstruye esta pantalla.
@@ -348,6 +350,17 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
     final subtitle = isSpanish
         ? place.subtitleEs
         : (placeHasText(place.subtitleEn) ? place.subtitleEn : place.subtitleEs);
+    final address = place.getAddress(isSpanish);
+    // El subtítulo suele ser la misma dirección o el punto de encuentro, que
+    // ya se muestran con su etiqueta: no se repite.
+    bool same(String? a, String? b) =>
+        a != null && b != null && a.trim() == b.trim();
+    final lede =
+        same(subtitle, place.address) ||
+            same(subtitle, place.addressEn) ||
+            same(subtitle, place.meetingPoint)
+        ? null
+        : subtitle;
     final description = place.getDescription(isSpanish);
 
     final photos = placePhotoUrls(place);
@@ -396,7 +409,19 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
                   : () => _reloadPlace(showMessage: true),
             ),
 
-            PlaceLede(kicker: kindLabel, lede: subtitle),
+            // Orden de la ficha: qué es y dónde está; de qué se trata; datos
+            // prácticos agrupados; fotos al final.
+            PlaceLede(
+              kicker: kindLabel,
+              seal: place.isVerifiedByEstablishment
+                  ? (isSpanish
+                        ? 'Verificado por el establecimiento'
+                        : 'Verified by the business')
+                  : null,
+              addressLabel: isSpanish ? 'Dirección' : 'Address',
+              address: address,
+              lede: lede,
+            ),
 
             PlaceAboutSection(
               heading: isSpanish ? 'Sobre el lugar' : 'About this place',
@@ -406,6 +431,18 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
                   : 'No description available.',
               moreLabel: isSpanish ? 'Leer más' : 'Read more',
               lessLabel: isSpanish ? 'Leer menos' : 'Read less',
+            ),
+
+            KeyedSubtree(
+              key: _infoKey,
+              child: PlaceFacts(
+                heading: isSpanish ? 'Información práctica' : 'Practical information',
+                facts: _facts(place, isSpanish),
+                disclaimer: isSpanish
+                    ? 'La información mostrada es referencial. Se recomienda verificar horarios, precios y disponibilidad directamente con el prestador antes de realizar la visita.'
+                    : 'The information shown is for reference. It is recommended to verify schedules, prices and availability directly with the provider before visiting.',
+                verification: _verificationText(place, isSpanish),
+              ),
             ),
 
             PlaceGallery(
@@ -418,21 +455,6 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
                   ? 'Foto ${index + 2} de ${photos.length}'
                   : 'Photo ${index + 2} of ${photos.length}',
               onOpen: (index) => _openPhoto(photos, index + 1, isSpanish),
-            ),
-
-            KeyedSubtree(
-              key: _infoKey,
-              child: PlaceFacts(
-                heading: isSpanish ? 'Información práctica' : 'Practical information',
-                facts: _facts(place, isSpanish),
-                disclaimer: isSpanish
-                    ? 'La información mostrada es referencial. Se recomienda verificar horarios, precios y disponibilidad directamente con el prestador antes de realizar la visita.'
-                    : 'The information shown is for reference. It is recommended to verify schedules, prices and availability directly with the provider before visiting.',
-                verification: _verificationText(
-                  place.lastVerifiedDate,
-                  isSpanish,
-                ),
-              ),
             ),
 
             const SizedBox(height: 40),
@@ -451,29 +473,35 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
     );
   }
 
-  /// Solo los datos que el lugar realmente tiene.
+  /// Solo los datos que el lugar realmente tiene, en el orden en que se
+  /// planifica una visita: dónde juntarse, cuándo, cuánto cuesta y a quién
+  /// consultar. La dirección va arriba, bajo el tipo de lugar.
   List<PlaceFact> _facts(PlaceDto place, bool isSpanish) {
+    final schedule = place.getSchedule(isSpanish);
+    final price = place.getReferencePrice(isSpanish);
+    final contact = place.contactInfo?.trim();
     return [
-      if (placeHasText(place.address))
-        PlaceFact(isSpanish ? 'Ubicación' : 'Location', place.address!.trim()),
-      if (placeHasText(place.schedule))
-        PlaceFact(isSpanish ? 'Horario' : 'Hours', place.schedule!.trim()),
-      if (placeHasText(place.referencePrice))
-        PlaceFact(
-          isSpanish ? 'Precio referencial' : 'Reference price',
-          place.referencePrice!.trim(),
-        ),
       if (placeHasText(place.meetingPoint))
         PlaceFact(
           isSpanish ? 'Punto de encuentro' : 'Meeting point',
           place.meetingPoint!.trim(),
         ),
+      if (placeHasText(schedule))
+        PlaceFact(isSpanish ? 'Horario' : 'Hours', schedule!.trim()),
+      if (placeHasText(price))
+        PlaceFact(
+          isSpanish ? 'Precios referenciales' : 'Reference prices',
+          price!.trim(),
+        ),
+      if (placeHasText(contact) && contact!.toUpperCase() != 'N/A')
+        PlaceFact(isSpanish ? 'Contacto' : 'Contact', contact),
     ];
   }
 
   Widget _buildActionBar(PlaceDto place, bool isSpanish) {
     final hasCoordinates = place.latitude != null && place.longitude != null;
-    final hasSchedule = placeHasText(place.schedule);
+    final schedule = place.getSchedule(isSpanish);
+    final hasSchedule = placeHasText(schedule);
     final hasWebsite = placeHasText(place.websiteUrl);
     final hasFacts = _facts(place, isSpanish).isNotEmpty;
 
@@ -484,7 +512,7 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
       infoLabel: isSpanish ? 'Información' : 'Info',
       onDirections: hasCoordinates ? () => _openDirections(place) : null,
       onSchedule: hasSchedule
-          ? () => _showSchedule(place.schedule!, isSpanish)
+          ? () => _showSchedule(schedule!, isSpanish)
           : null,
       onWebsite: hasWebsite
           ? () => _openWebsite(place.websiteUrl!, isSpanish)
@@ -496,7 +524,9 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
   // ================================================================
   // TEXTO DE VERIFICACIÓN
   // ================================================================
-  String _verificationText(DateTime? date, bool isSpanish) {
+  String _verificationText(PlaceDto place, bool isSpanish) {
+    final date = place.lastVerifiedDate;
+    final byBusiness = place.isVerifiedByEstablishment;
     if (date == null) {
       return isSpanish
           ? 'Fecha de verificación no disponible.'
@@ -505,9 +535,14 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     final formatted = '$day-$month-${date.year}';
+    if (byBusiness) {
+      return isSpanish
+          ? 'Información confirmada por el establecimiento. Verificada el $formatted.'
+          : 'Information confirmed by the business. Verified on $formatted.';
+    }
     return isSpanish
-        ? 'Fecha de verificación: $formatted'
-        : 'Verification date: $formatted';
+        ? 'Información de fuente pública. Verificada el $formatted.'
+        : 'Information from a public source. Verified on $formatted.';
   }
 }
 

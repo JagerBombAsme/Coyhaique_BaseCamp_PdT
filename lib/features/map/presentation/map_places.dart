@@ -19,6 +19,7 @@ class MapPlace {
     this.categoryEs = '',
     this.categoryEn = '',
     this.address,
+    this.addressEn,
     this.photoUrls = const [],
   });
 
@@ -43,6 +44,9 @@ class MapPlace {
   /// Dirección o punto de encuentro del lugar. Null si no tiene.
   final String? address;
 
+  /// Dirección en inglés; si falta, se usa [address].
+  final String? addressEn;
+
   /// Fotografías del lugar (place_media_v2), en su orden. Vacío si no hay.
   final List<String> photoUrls;
 
@@ -60,7 +64,8 @@ class MapPlace {
   /// Ubicación para mostrar: la dirección del lugar o, si no tiene, la
   /// comuna.
   String locationLabel({required bool isSpanish}) {
-    final text = address?.trim() ?? '';
+    final en = addressEn?.trim() ?? '';
+    final text = !isSpanish && en.isNotEmpty ? en : (address?.trim() ?? '');
     return text.isNotEmpty ? text : 'Coyhaique, Aysén';
   }
 

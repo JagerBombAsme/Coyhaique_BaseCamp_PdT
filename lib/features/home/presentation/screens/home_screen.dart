@@ -20,7 +20,6 @@ import '../../../../core/providers/language_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../../core/theme/basecamp_tokens.dart';
 import '../../../../core/widgets/basecamp/bc_widgets.dart';
-import '../../../categories/data/models/place_dto.dart';
 import '../../../categories/data/providers/places_provider.dart' as places;
 import '../../../categories/presentation/widgets/place_search_delegate.dart';
 import '../../../profile/presentation/screens/interests_screen.dart';
@@ -572,48 +571,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     const SizedBox(height: BcSpace.section),
                     _RecommendedOfTheDay(isSpanish: isSpanish),
-                    if (isLoggedIn && interestCategories.isNotEmpty) ...[
-                      for (final category in interestCategories) ...[
-                        _InterestSection(
-                          category: category,
-                          isSpanish: isSpanish,
-                          language: language,
-                          onSeeAll: () => widget.onNavigate(category.route),
-                        ),
-                        const SizedBox(height: BcSpace.section),
-                      ],
-                    ] else ...[
-                      // Invitado, o cuenta sin intereses: el inicio muestra
-                      // lugares reales del catálogo en vez de quedar vacío
-                      // (11-12-2026).
-                      _SuggestedSections(
-                        categories: categoryList,
-                        isSpanish: isSpanish,
-                        language: language,
-                        onSeeAll: (category) =>
-                            widget.onNavigate(category.route),
+                    // Tipos de lugares en cuadrícula (11-12-2026): reemplaza
+                    // las listas de lugares. Los intereses de una cuenta se
+                    // marcan en la cuadrícula.
+                    _CategoryGrid(
+                      categories: categoryList,
+                      language: language,
+                      highlighted: isLoggedIn
+                          ? interestIds
+                          : const <String>{},
+                      onTap: (category) => widget.onNavigate(category.route),
+                    ),
+                    const SizedBox(height: BcSpace.section),
+                    if (isLoggedIn && interestCategories.isEmpty)
+                      _PersonalizeCta(
+                        message: isSpanish
+                            ? 'Elige tus intereses y los destacaremos en tu inicio.'
+                            : 'Choose your interests and we will highlight them on your home screen.',
+                        actionLabel: isSpanish
+                            ? 'Selecciona tus intereses'
+                            : 'Choose your interests',
+                        onTap: () => context.push(interestsRoute),
+                      )
+                    else if (!isLoggedIn) ...[
+                      _PersonalizeCta(
+                        message: isSpanish
+                            ? 'Inicia sesión para elegir tus intereses y personalizar este inicio.'
+                            : 'Sign in to choose your interests and personalize this screen.',
+                        actionLabel: isSpanish ? 'Iniciar sesión' : 'Sign in',
+                        onTap: () => context.push('/auth'),
                       ),
-                      if (isLoggedIn)
-                        _PersonalizeCta(
-                          message: isSpanish
-                              ? 'Elige tus intereses y este inicio mostrará primero lo que te gusta.'
-                              : 'Choose your interests and this screen will show what you like first.',
-                          actionLabel: isSpanish
-                              ? 'Selecciona tus intereses'
-                              : 'Choose your interests',
-                          onTap: () => context.push(interestsRoute),
-                        )
-                      else ...[
-                        _PersonalizeCta(
-                          message: isSpanish
-                              ? 'Inicia sesión para elegir tus intereses y personalizar este inicio.'
-                              : 'Sign in to choose your interests and personalize this screen.',
-                          actionLabel: isSpanish ? 'Iniciar sesión' : 'Sign in',
-                          onTap: () => context.push('/auth'),
-                        ),
-                        const SizedBox(height: BcSpace.section),
-                        const _CoyhaiqueCarousel(),
-                      ],
+                      const SizedBox(height: BcSpace.section),
+                      const _CoyhaiqueCarousel(),
                     ],
                   ],
                 ),
@@ -1012,38 +1001,6 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-/// Encabezado de sección con la cantidad en la misma línea:
-/// «TOURS : 3 actividades disponibles».
-class _InlineSectionHeader extends StatelessWidget {
-  const _InlineSectionHeader({required this.title, required this.detail});
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: '${title.toUpperCase()} : ',
-                style: BcText.display(30, color: BcColors.ink),
-              ),
-              TextSpan(
-                text: detail,
-                style: BcText.body(color: BcColors.glacierDeep),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Estado y descarga del catálogo sin conexión (tarjeta oscura).
 class _OfflineTile extends ConsumerWidget {
   const _OfflineTile({required this.isSpanish, this.compact = false});
@@ -1144,149 +1101,151 @@ Future<void> downloadOfflineCatalog(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Lugares de una categoría de interés, en cuadrícula de dos columnas.
-///
-/// Muestra hasta [_maxItems]; si hay más, «Ver todos» abre la categoría.
-/// Con un solo lugar, la tarjeta ocupa todo el ancho.
-class _InterestSection extends ConsumerWidget {
-  const _InterestSection({
-    required this.category,
-    required this.isSpanish,
+/// Tipos de lugares del catálogo en cuadrícula de tres columnas: ícono,
+/// nombre de la categoría y la pregunta que responde («¿Qué comer?»). Un
+/// toque abre la categoría. Los intereses de la cuenta van destacados.
+class _CategoryGrid extends StatelessWidget {
+  const _CategoryGrid({
+    required this.categories,
     required this.language,
-    required this.onSeeAll,
+    required this.highlighted,
+    required this.onTap,
   });
-  final CategoryModel category;
-  final bool isSpanish;
+  final List<CategoryModel> categories;
   final String language;
-  final VoidCallback onSeeAll;
-
-  static const int _maxItems = 6;
+  final Set<String> highlighted;
+  final void Function(CategoryModel category) onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Un interés es una categoría principal: sus lugares pueden estar
-    // asignados a sus subcategorías, igual que en la pantalla de categoría.
-    final allCategories =
-        ref.watch(places.categoriesProvider).valueOrNull ?? const [];
-    final ids = <String>{
-      category.id,
-      for (final c in allCategories)
-        if (c.parentId == category.id) c.id,
-    };
-    final places_ = ref.watch(places.placesProvider).valueOrNull ?? const [];
-    final activities_ =
-        ref.watch(places.activitiesProvider).valueOrNull ?? const [];
-    final items = [
-      ...places_,
-      ...activities_,
-    ].where((p) => ids.contains(p.categoryId)).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    final shown = items.take(_maxItems).toList();
+  Widget build(BuildContext context) {
+    if (categories.isEmpty) return const SizedBox.shrink();
+    final isSpanish = language == 'es';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InlineSectionHeader(
-          title: category.getNombre(language),
-          detail: isSpanish
-              ? '${items.length} ${items.length == 1 ? 'lugar' : 'lugares'}'
-              : '${items.length} ${items.length == 1 ? 'place' : 'places'}',
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+          child: Semantics(
+            header: true,
+            child: Text(
+              isSpanish ? 'QUÉ BUSCAS' : 'WHAT ARE YOU LOOKING FOR',
+              style: BcText.display(30, color: BcColors.ink),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-          child: shown.length == 1
-              ? LayoutBuilder(
-                  builder: (context, constraints) {
-                    final place = shown.first;
-                    final subtitle = place.getSubtitle(isSpanish);
-                    return BcTourCard(
-                      width: constraints.maxWidth,
-                      title: place.getTitle(isSpanish),
-                      image: place.imageUrl ?? '',
-                      metrics: [
-                        if (subtitle.isNotEmpty)
-                          BcMetric(Icons.place_outlined, subtitle),
-                      ],
-                      onTap: () => context.push('/attractions/${place.id}'),
-                    );
-                  },
-                )
-              : GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: shown.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.78,
-                  ),
-                  itemBuilder: (context, index) => _GridPlaceCard(
-                    key: ValueKey(shown[index].id),
-                    place: shown[index],
-                    isSpanish: isSpanish,
-                  ),
-                ),
-        ),
-        if (items.length > shown.length)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: BcSpace.gutter - 8),
-              child: TextButton(
-                onPressed: onSeeAll,
-                style: TextButton.styleFrom(
-                  foregroundColor: BcColors.glacierDeep,
-                  minimumSize: const Size(48, 48),
-                ),
-                child: Text(
-                  isSpanish
-                      ? 'Ver todos (${items.length})'
-                      : 'See all (${items.length})',
-                ),
-              ),
+          child: GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: categories.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 124,
             ),
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              return _CategoryTile(
+                key: ValueKey(category.id),
+                name: category.getNombre(language),
+                question: _exploreLabel(category, language),
+                icon: category.icon,
+                selected: highlighted.contains(category.id),
+                selectedLabel: isSpanish ? 'Tu interés' : 'Your interest',
+                onTap: () => onTap(category),
+              );
+            },
           ),
+        ),
       ],
     );
   }
 }
 
-/// Tarjeta compacta de la cuadrícula del inicio: foto y nombre.
-class _GridPlaceCard extends StatelessWidget {
-  const _GridPlaceCard({
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
     super.key,
-    required this.place,
-    required this.isSpanish,
+    required this.name,
+    required this.question,
+    required this.icon,
+    required this.selected,
+    required this.selectedLabel,
+    required this.onTap,
   });
-  final PlaceDto place;
-  final bool isSpanish;
+  final String name;
+  final String question;
+  final IconData icon;
+  final bool selected;
+  final String selectedLabel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final title = place.getTitle(isSpanish);
+    // La pregunta se omite si es igual al nombre (categorías sin grupo).
+    final showQuestion = question.trim().toLowerCase() != name.trim().toLowerCase();
     return BcPressable(
-      onTap: () => context.push('/attractions/${place.id}'),
-      semanticLabel: title,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(BcRadius.card),
-        child: Stack(
-          fit: StackFit.expand,
+      onTap: onTap,
+      semanticLabel: [
+        name,
+        if (showQuestion) question,
+        if (selected) selectedLabel,
+      ].join(', '),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BcColors.surface,
+          borderRadius: BorderRadius.circular(BcRadius.tile),
+          border: Border.all(
+            color: selected ? BcColors.glacierDeep : BcColors.line,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BcPhotoImage(source: place.imageUrl ?? ''),
-            const BcPhotoShade(from: 0.45),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Text(
-                title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: BcText.title(color: BcColors.onPhoto),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: BcColors.glacier.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 20, color: BcColors.glacierDeep),
+                ),
+                const Spacer(),
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: BcColors.glacierDeep,
+                  ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: BcText.title(color: BcColors.ink).copyWith(
+                fontSize: 14,
+                height: 1.2,
               ),
             ),
+            if (showQuestion) ...[
+              const SizedBox(height: 2),
+              Text(
+                question,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BcText.caption(),
+              ),
+            ],
           ],
         ),
       ),
@@ -1357,53 +1316,6 @@ class _RecommendedOfTheDay extends ConsumerWidget {
   }
 }
 
-/// Secciones del inicio cuando no hay intereses elegidos (invitado o cuenta
-/// nueva): qué visitar, qué hacer y qué comer, con lugares del catálogo.
-/// Cada sección se oculta sola si su categoría no tiene lugares.
-class _SuggestedSections extends StatelessWidget {
-  const _SuggestedSections({
-    required this.categories,
-    required this.isSpanish,
-    required this.language,
-    required this.onSeeAll,
-  });
-  final List<CategoryModel> categories;
-  final bool isSpanish;
-  final String language;
-  final void Function(CategoryModel category) onSeeAll;
-
-  static const List<String> _groups = ['atractivo', 'actividad', 'gastronomia'];
-
-  @override
-  Widget build(BuildContext context) {
-    String groupOf(CategoryModel c) =>
-        (c.groupType ?? c.route).trim().toLowerCase();
-    final suggested = [
-      for (final group in _groups)
-        ...categories.where((c) => groupOf(c) == group).take(1),
-    ];
-    if (suggested.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-          child: BcKicker(isSpanish ? 'Para empezar' : 'To get started'),
-        ),
-        const SizedBox(height: 12),
-        for (final category in suggested) ...[
-          _InterestSection(
-            category: category,
-            isSpanish: isSpanish,
-            language: language,
-            onSeeAll: () => onSeeAll(category),
-          ),
-          const SizedBox(height: BcSpace.section),
-        ],
-      ],
-    );
-  }
-}
 
 /// Mensaje con un botón (iniciar sesión o elegir intereses).
 class _PersonalizeCta extends StatelessWidget {

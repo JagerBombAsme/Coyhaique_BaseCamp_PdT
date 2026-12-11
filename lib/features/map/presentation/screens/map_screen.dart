@@ -342,6 +342,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
           categoryEs: dto.category?.getNombre('es') ?? '',
           categoryEn: dto.category?.getNombre('en') ?? '',
           address: dto.address ?? dto.meetingPoint,
+          addressEn: dto.addressEn,
           photoUrls: photos.toSet().toList(),
         ),
       );

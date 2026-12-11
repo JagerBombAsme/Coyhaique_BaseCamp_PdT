@@ -81,6 +81,12 @@ class PlaceDto {
   final String? imageUrl;
   final String? address;
   final String? meetingPoint;
+
+  /// Dirección, horario y precio en inglés (desde el 11-12-2026). Si faltan,
+  /// la app muestra el texto en español.
+  final String? addressEn;
+  final String? scheduleEn;
+  final String? referencePriceEn;
   final double? latitude;
   final double? longitude;
   final String? schedule;
@@ -113,6 +119,9 @@ class PlaceDto {
     this.imageUrl,
     this.address,
     this.meetingPoint,
+    this.addressEn,
+    this.scheduleEn,
+    this.referencePriceEn,
     this.latitude,
     this.longitude,
     this.schedule,
@@ -177,6 +186,16 @@ class PlaceDto {
 
     final subtitle = rawAddress ?? rawMeeting ?? json['subtitle_es'];
 
+    String? text(String key) {
+      final value = json[key]?.toString();
+      if (value == null || value.trim().isEmpty || value == 'null') {
+        return null;
+      }
+      return value;
+    }
+
+    final addressEn = text('address_en');
+
     return PlaceDto(
       id: json['id']?.toString() ?? '',
       categoryId: json['category_id']?.toString() ?? '',
@@ -189,12 +208,15 @@ class PlaceDto {
       titleEs: rawNameEs,
       titleEn: rawNameEn,
       subtitleEs: subtitle,
-      subtitleEn: json['subtitle_en'] ?? subtitle,
+      subtitleEn: json['subtitle_en'] ?? addressEn ?? subtitle,
       descriptionEs: rawDescEs,
       descriptionEn: rawDescEn,
       imageUrl: resolvedImageUrl,
       address: rawAddress,
       meetingPoint: rawMeeting,
+      addressEn: addressEn,
+      scheduleEn: text('schedule_en'),
+      referencePriceEn: text('reference_price_en'),
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       schedule: json['schedule']?.toString() != 'null'
@@ -232,6 +254,9 @@ class PlaceDto {
       'description_es': descriptionEs,
       'description_en': descriptionEn,
       'address': address,
+      'address_en': addressEn,
+      'schedule_en': scheduleEn,
+      'reference_price_en': referencePriceEn,
       'meeting_point': meetingPoint,
       'latitude': latitude,
       'longitude': longitude,
@@ -243,6 +268,15 @@ class PlaceDto {
       'is_active': isActive,
     };
   }
+
+  /// Texto en el idioma pedido; en inglés, si no hay traducción, español.
+  static String? _pick(bool isSpanish, String? es, String? en) =>
+      !isSpanish && en != null && en.trim().isNotEmpty ? en : es;
+
+  String? getAddress(bool isSpanish) => _pick(isSpanish, address, addressEn);
+  String? getSchedule(bool isSpanish) => _pick(isSpanish, schedule, scheduleEn);
+  String? getReferencePrice(bool isSpanish) =>
+      _pick(isSpanish, referencePrice, referencePriceEn);
 
   /// Si el propio establecimiento validó la ficha (HU-12).
   bool get isVerifiedByEstablishment => verificationLevel == 'establecimiento';
