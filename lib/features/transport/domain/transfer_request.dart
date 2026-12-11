@@ -115,7 +115,8 @@ class TransferRequest {
   String fareLabel(bool isSpanish) {
     final fare = service.referenceFareClp;
     if (fare == null) return isSpanish ? 'Por confirmar' : 'To be confirmed';
-    return formatClp(fare);
+    // La tarifa referencial es por persona (Transfer T&T, 11-12-2026).
+    return '${formatClp(fare)} ${isSpanish ? 'por persona' : 'per person'}';
   }
 
   /// Mensaje para la empresa, siempre en español (lo lee la empresa local).

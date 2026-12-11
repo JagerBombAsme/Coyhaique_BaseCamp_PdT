@@ -503,7 +503,7 @@ class _TransferCard extends StatelessWidget {
             label: isSpanish ? 'Tarifa referencial' : 'Reference fare',
             value: fare == null
                 ? (isSpanish ? 'Por confirmar' : 'To be confirmed')
-                : formatClp(fare),
+                : '${formatClp(fare)} ${isSpanish ? 'por persona' : 'per person'}',
           ),
           TransferInfoRow(
             label: isSpanish ? 'Pago' : 'Payment',
