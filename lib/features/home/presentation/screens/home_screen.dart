@@ -571,18 +571,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     const SizedBox(height: BcSpace.section),
                     _RecommendedOfTheDay(isSpanish: isSpanish),
-                    // Tipos de lugares en cuadrícula (11-12-2026): reemplaza
-                    // las listas de lugares. Los intereses de una cuenta se
-                    // marcan en la cuadrícula.
-                    _CategoryGrid(
-                      categories: categoryList,
-                      language: language,
-                      highlighted: isLoggedIn
-                          ? interestIds
-                          : const <String>{},
-                      onTap: (category) => widget.onNavigate(category.route),
-                    ),
-                    const SizedBox(height: BcSpace.section),
                     if (isLoggedIn && interestCategories.isEmpty)
                       _PersonalizeCta(
                         message: isSpanish
@@ -1101,158 +1089,6 @@ Future<void> downloadOfflineCatalog(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Tipos de lugares del catálogo en cuadrícula de tres columnas: ícono,
-/// nombre de la categoría y la pregunta que responde («¿Qué comer?»). Un
-/// toque abre la categoría. Los intereses de la cuenta van destacados.
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({
-    required this.categories,
-    required this.language,
-    required this.highlighted,
-    required this.onTap,
-  });
-  final List<CategoryModel> categories;
-  final String language;
-  final Set<String> highlighted;
-  final void Function(CategoryModel category) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (categories.isEmpty) return const SizedBox.shrink();
-    final isSpanish = language == 'es';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-          child: Semantics(
-            header: true,
-            child: Text(
-              isSpanish ? 'QUÉ BUSCAS' : 'WHAT ARE YOU LOOKING FOR',
-              style: BcText.display(30, color: BcColors.ink),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.zero,
-            itemCount: categories.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              mainAxisExtent: 124,
-            ),
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return _CategoryTile(
-                key: ValueKey(category.id),
-                name: category.getNombre(language),
-                question: _exploreLabel(category, language),
-                icon: category.icon,
-                selected: highlighted.contains(category.id),
-                selectedLabel: isSpanish ? 'Tu interés' : 'Your interest',
-                onTap: () => onTap(category),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
-    super.key,
-    required this.name,
-    required this.question,
-    required this.icon,
-    required this.selected,
-    required this.selectedLabel,
-    required this.onTap,
-  });
-  final String name;
-  final String question;
-  final IconData icon;
-  final bool selected;
-  final String selectedLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // La pregunta se omite si es igual al nombre (categorías sin grupo).
-    final showQuestion = question.trim().toLowerCase() != name.trim().toLowerCase();
-    return BcPressable(
-      onTap: onTap,
-      semanticLabel: [
-        name,
-        if (showQuestion) question,
-        if (selected) selectedLabel,
-      ].join(', '),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: BcColors.surface,
-          borderRadius: BorderRadius.circular(BcRadius.tile),
-          border: Border.all(
-            color: selected ? BcColors.glacierDeep : BcColors.line,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: BcColors.glacier.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 20, color: BcColors.glacierDeep),
-                ),
-                const Spacer(),
-                if (selected)
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    size: 18,
-                    color: BcColors.glacierDeep,
-                  ),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: BcText.title(color: BcColors.ink).copyWith(
-                fontSize: 14,
-                height: 1.2,
-              ),
-            ),
-            if (showQuestion) ...[
-              const SizedBox(height: 2),
-              Text(
-                question,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BcText.caption(),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Recomendado del día: por ahora sin reglas de recomendación. Muestra una
 /// ficha validada por el propio establecimiento (nivel «establecimiento»);
 /// si hay varias, rota una por día. Se oculta si no hay ninguna.
@@ -1453,31 +1289,39 @@ class _ExploreBand extends ConsumerWidget {
               ),
             ),
 
-            const SizedBox(height: 40),
-            SizedBox(
-              height: 46,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: categories.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return BcCategoryChip(
-                      icon: Icons.apps_rounded,
-                      label: isSpanish ? 'Todo' : 'All',
-                      onTap: () => onCategoryTap('todos'),
-                    );
-                  }
-                  final category = categories[index - 1];
-                  return BcCategoryChip(
-                    icon: category.icon,
-                    label: _exploreLabel(category, language),
-                    highlighted: interests.contains(category.id),
-                    onTap: () => onCategoryTap(category.route),
-                  );
-                },
+            const SizedBox(height: 32),
+            // Tipos de lugares en cuadrícula de tres columnas (11-12-2026),
+            // con el mismo estilo de botón que tenía la fila deslizable.
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: categories.length + 1,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 46,
               ),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return BcCategoryChip(
+                    fill: true,
+                    icon: Icons.apps_rounded,
+                    label: isSpanish ? 'Todo' : 'All',
+                    onTap: () => onCategoryTap('todos'),
+                  );
+                }
+                final category = categories[index - 1];
+                return BcCategoryChip(
+                  key: ValueKey(category.id),
+                  fill: true,
+                  icon: category.icon,
+                  label: _exploreLabel(category, language),
+                  highlighted: interests.contains(category.id),
+                  onTap: () => onCategoryTap(category.route),
+                );
+              },
             ),
           ],
         ),

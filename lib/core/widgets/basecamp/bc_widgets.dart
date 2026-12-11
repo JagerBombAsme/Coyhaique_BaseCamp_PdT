@@ -432,6 +432,7 @@ class BcCategoryChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.highlighted = false,
+    this.fill = false,
   });
 
   final IconData icon;
@@ -439,24 +440,36 @@ class BcCategoryChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool highlighted;
 
+  /// Ocupa todo el ancho disponible (celda de una cuadrícula): el contenido
+  /// va centrado y el texto se achica si no cabe, en vez de desbordarse.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
+    final text = Text(label, maxLines: 1, style: BcText.title());
     return BcPressable(
       onTap: onTap,
       semanticLabel: label,
       child: Container(
         height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: fill ? 10 : 16),
         decoration: BoxDecoration(
           color: highlighted ? BcColors.glacier : BcColors.fog,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment:
+              fill ? MainAxisAlignment.center : MainAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: BcColors.ink),
-            const SizedBox(width: 8),
-            Text(label, maxLines: 1, style: BcText.title()),
+            Icon(icon, size: fill ? 18 : 20, color: BcColors.ink),
+            SizedBox(width: fill ? 6 : 8),
+            if (fill)
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: text),
+              )
+            else
+              text,
           ],
         ),
       ),
