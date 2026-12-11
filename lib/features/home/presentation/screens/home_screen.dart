@@ -571,12 +571,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       child: _SearchBar(isSpanish: isSpanish),
                     ),
                     const SizedBox(height: BcSpace.section),
+                    _RecommendedOfTheDay(isSpanish: isSpanish),
                     if (isLoggedIn && interestCategories.isNotEmpty) ...[
                       for (final category in interestCategories) ...[
                         _InterestSection(
                           category: category,
                           isSpanish: isSpanish,
                           language: language,
+                          onSeeAll: () => widget.onNavigate(category.route),
                         ),
                         const SizedBox(height: BcSpace.section),
                       ],
@@ -588,6 +590,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         categories: categoryList,
                         isSpanish: isSpanish,
                         language: language,
+                        onSeeAll: (category) =>
+                            widget.onNavigate(category.route),
                       ),
                       if (isLoggedIn)
                         _PersonalizeCta(
@@ -1140,16 +1144,24 @@ Future<void> downloadOfflineCatalog(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Tours de una categoría de interés elegida por el usuario.
+/// Lugares de una categoría de interés, en cuadrícula de dos columnas.
+///
+/// Muestra hasta [_maxItems]; si hay más, «Ver todos» abre la categoría.
+/// Con un solo lugar, la tarjeta ocupa todo el ancho.
 class _InterestSection extends ConsumerWidget {
   const _InterestSection({
     required this.category,
     required this.isSpanish,
     required this.language,
+    required this.onSeeAll,
   });
   final CategoryModel category;
   final bool isSpanish;
   final String language;
+  final VoidCallback onSeeAll;
+
+  static const int _maxItems = 6;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Un interés es una categoría principal: sus lugares pueden estar
@@ -1169,6 +1181,7 @@ class _InterestSection extends ConsumerWidget {
       ...activities_,
     ].where((p) => ids.contains(p.categoryId)).toList();
     if (items.isEmpty) return const SizedBox.shrink();
+    final shown = items.take(_maxItems).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1179,46 +1192,167 @@ class _InterestSection extends ConsumerWidget {
               : '${items.length} ${items.length == 1 ? 'place' : 'places'}',
         ),
         const SizedBox(height: 16),
-        // Con un solo lugar, la tarjeta ocupa todo el ancho: una tarjeta
-        // angosta con espacio vacío al lado se veía incompleta.
-        if (items.length == 1)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-            child: LayoutBuilder(
-              builder: (context, constraints) => _card(
-                context,
-                items.first,
-                width: constraints.maxWidth,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+          child: shown.length == 1
+              ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final place = shown.first;
+                    final subtitle = place.getSubtitle(isSpanish);
+                    return BcTourCard(
+                      width: constraints.maxWidth,
+                      title: place.getTitle(isSpanish),
+                      image: place.imageUrl ?? '',
+                      metrics: [
+                        if (subtitle.isNotEmpty)
+                          BcMetric(Icons.place_outlined, subtitle),
+                      ],
+                      onTap: () => context.push('/attractions/${place.id}'),
+                    );
+                  },
+                )
+              : GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: shown.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.78,
+                  ),
+                  itemBuilder: (context, index) => _GridPlaceCard(
+                    key: ValueKey(shown[index].id),
+                    place: shown[index],
+                    isSpanish: isSpanish,
+                  ),
+                ),
+        ),
+        if (items.length > shown.length)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: BcSpace.gutter - 8),
+              child: TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: BcColors.glacierDeep,
+                  minimumSize: const Size(48, 48),
+                ),
+                child: Text(
+                  isSpanish
+                      ? 'Ver todos (${items.length})'
+                      : 'See all (${items.length})',
+                ),
               ),
-            ),
-          )
-        else
-          SizedBox(
-            height: BcTourCard.height,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) => _card(context, items[index]),
             ),
           ),
       ],
     );
   }
+}
 
-  Widget _card(BuildContext context, PlaceDto place, {double? width}) {
-    final subtitle = place.getSubtitle(isSpanish);
-    return BcTourCard(
-      key: ValueKey(place.id),
-      width: width ?? BcTourCard.width,
-      title: place.getTitle(isSpanish),
-      image: place.imageUrl ?? '',
-      metrics: [
-        if (subtitle.isNotEmpty) BcMetric(Icons.place_outlined, subtitle),
-      ],
+/// Tarjeta compacta de la cuadrícula del inicio: foto y nombre.
+class _GridPlaceCard extends StatelessWidget {
+  const _GridPlaceCard({
+    super.key,
+    required this.place,
+    required this.isSpanish,
+  });
+  final PlaceDto place;
+  final bool isSpanish;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = place.getTitle(isSpanish);
+    return BcPressable(
       onTap: () => context.push('/attractions/${place.id}'),
+      semanticLabel: title,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(BcRadius.card),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            BcPhotoImage(source: place.imageUrl ?? ''),
+            const BcPhotoShade(from: 0.45),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Text(
+                title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: BcText.title(color: BcColors.onPhoto),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Recomendado del día: por ahora sin reglas de recomendación. Muestra una
+/// ficha validada por el propio establecimiento (nivel «establecimiento»);
+/// si hay varias, rota una por día. Se oculta si no hay ninguna.
+class _RecommendedOfTheDay extends ConsumerWidget {
+  const _RecommendedOfTheDay({required this.isSpanish});
+  final bool isSpanish;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final places_ = ref.watch(places.placesProvider).valueOrNull ?? const [];
+    final activities_ =
+        ref.watch(places.activitiesProvider).valueOrNull ?? const [];
+    final verified = {
+      for (final p in [...places_, ...activities_])
+        if (p.isActive && p.isVerifiedByEstablishment) p.id: p,
+    }.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    if (verified.isEmpty) return const SizedBox.shrink();
+
+    final now = DateTime.now();
+    final dayOfYear = now.difference(DateTime(now.year)).inDays;
+    final place = verified[dayOfYear % verified.length];
+    final subtitle = place.getSubtitle(isSpanish);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BcSpace.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+            child: Semantics(
+              header: true,
+              child: Text(
+                isSpanish ? 'RECOMENDADO DEL DÍA' : 'TODAY\'S PICK',
+                style: BcText.display(30, color: BcColors.ink),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+            child: LayoutBuilder(
+              builder: (context, constraints) => BcTourCard(
+                width: constraints.maxWidth,
+                tag: isSpanish
+                    ? 'Verificado por el establecimiento'
+                    : 'Verified by the business',
+                title: place.getTitle(isSpanish),
+                image: place.imageUrl ?? '',
+                metrics: [
+                  if (subtitle.isNotEmpty)
+                    BcMetric(Icons.place_outlined, subtitle),
+                ],
+                onTap: () => context.push('/attractions/${place.id}'),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1231,10 +1365,12 @@ class _SuggestedSections extends StatelessWidget {
     required this.categories,
     required this.isSpanish,
     required this.language,
+    required this.onSeeAll,
   });
   final List<CategoryModel> categories;
   final bool isSpanish;
   final String language;
+  final void Function(CategoryModel category) onSeeAll;
 
   static const List<String> _groups = ['atractivo', 'actividad', 'gastronomia'];
 
@@ -1260,6 +1396,7 @@ class _SuggestedSections extends StatelessWidget {
             category: category,
             isSpanish: isSpanish,
             language: language,
+            onSeeAll: () => onSeeAll(category),
           ),
           const SizedBox(height: BcSpace.section),
         ],

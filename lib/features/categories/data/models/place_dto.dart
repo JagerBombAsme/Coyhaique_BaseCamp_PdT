@@ -88,6 +88,10 @@ class PlaceDto {
   final String? contactInfo;
   final String? websiteUrl;
   final DateTime? lastVerifiedDate;
+
+  /// Nivel de verificación: 'establecimiento' (validado por el propio
+  /// prestador) o 'fuente_publica'.
+  final String? verificationLevel;
   final double? rating;
   final bool isFeatured;
   final bool isPopular;
@@ -116,6 +120,7 @@ class PlaceDto {
     this.contactInfo,
     this.websiteUrl,
     this.lastVerifiedDate,
+    this.verificationLevel,
     this.rating,
     this.isFeatured = false,
     this.isPopular = false,
@@ -208,6 +213,7 @@ class PlaceDto {
           ? DateTime.tryParse(json['last_verified_date'].toString())
           : null,
       rating: (json['rating'] as num?)?.toDouble() ?? 4.7,
+      verificationLevel: json['verification_level']?.toString(),
       isFeatured: json['is_featured'] ?? false,
       isPopular: json['is_popular'] ?? false,
       isActive: json['is_active'] ?? true,
@@ -233,9 +239,13 @@ class PlaceDto {
       'reference_price': referencePrice,
       'contact_info': contactInfo,
       'website_url': websiteUrl,
+      'verification_level': verificationLevel,
       'is_active': isActive,
     };
   }
+
+  /// Si el propio establecimiento validó la ficha (HU-12).
+  bool get isVerifiedByEstablishment => verificationLevel == 'establecimiento';
 
   // Getters de compatibilidad con Supabase V2 y especificación técnica
   String get nameEs => titleEs;
