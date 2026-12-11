@@ -26,7 +26,9 @@ class TransfersScreen extends ConsumerWidget {
   /// true abre la guía «desde el aeropuerto»; por defecto se abre «hacia».
   final bool fromAirport;
 
-  static const String _heroPhoto = 'assets/images/miradores_coyhaique.jpg';
+  /// Foto local (sin conexión también se ve): furgón de transfer en un
+  /// camino de ripio de Aysén. Agregada el 11-12-2026.
+  static const String _heroPhoto = 'assets/images/transfer_van.jpg';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
