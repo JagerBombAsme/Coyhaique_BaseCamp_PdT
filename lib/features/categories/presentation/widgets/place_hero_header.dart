@@ -5,7 +5,7 @@ import '../../../../core/widgets/basecamp/bc_widgets.dart';
 import '../../data/models/place_dto.dart';
 
 /// Cabecera de la ficha con el formato de la identidad visual: foto
-/// desaturada a todo el ancho, título en mayúsculas y botones de esquina.
+/// a todo el ancho, título en mayúsculas y botones de esquina.
 class PlaceHeroHeader extends StatelessWidget {
   const PlaceHeroHeader({
     super.key,

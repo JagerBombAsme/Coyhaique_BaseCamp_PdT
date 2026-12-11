@@ -103,7 +103,9 @@ class BcPhotoImage extends StatelessWidget {
                 errorBuilder: (_, _, _) => fallback,
               );
 
-        return ColorFiltered(colorFilter: BcPhoto.filter, child: image);
+        // Colores originales (11-12-2026): antes se aplicaba BcPhoto.filter
+        // (desaturado y oscurecido) y las fotos se veían apagadas.
+        return image;
       },
     );
   }
