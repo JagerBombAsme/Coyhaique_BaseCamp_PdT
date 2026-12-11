@@ -1091,7 +1091,8 @@ Future<void> downloadOfflineCatalog(BuildContext context, WidgetRef ref) async {
 
 /// Recomendado del día: por ahora sin reglas de recomendación. Muestra una
 /// ficha validada por el propio establecimiento (nivel «establecimiento»);
-/// si hay varias, rota una por día. Se oculta si no hay ninguna.
+/// si hay varias, rota una por día. Se oculta si no hay ninguna. El sello
+/// de verificación se muestra solo dentro de la ficha.
 class _RecommendedOfTheDay extends ConsumerWidget {
   const _RecommendedOfTheDay({required this.isSpanish});
   final bool isSpanish;
@@ -1133,9 +1134,6 @@ class _RecommendedOfTheDay extends ConsumerWidget {
             child: LayoutBuilder(
               builder: (context, constraints) => BcTourCard(
                 width: constraints.maxWidth,
-                tag: isSpanish
-                    ? 'Verificado por el establecimiento'
-                    : 'Verified by the business',
                 title: place.getTitle(isSpanish),
                 image: place.imageUrl ?? '',
                 metrics: [
