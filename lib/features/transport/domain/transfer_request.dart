@@ -109,7 +109,7 @@ class TransferRequest {
 
   String paymentLabel(bool isSpanish) => switch (payment) {
         TransferPayment.cash => isSpanish ? 'Efectivo' : 'Cash',
-        TransferPayment.card => isSpanish ? 'Tarjeta' : 'Card',
+        TransferPayment.card => isSpanish ? 'Débito o crédito' : 'Debit or credit card',
       };
 
   String fareLabel(bool isSpanish) {

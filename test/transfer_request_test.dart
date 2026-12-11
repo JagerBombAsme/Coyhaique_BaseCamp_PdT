@@ -53,7 +53,7 @@ void main() {
     expect(message, contains('*Vuelo:* LA123'));
     expect(message, contains('*Pasajeros:* 3'));
     expect(message, contains('*Equipaje grande:* Sí'));
-    expect(message, contains('*Pago:* Tarjeta'));
+    expect(message, contains('*Pago:* Débito o crédito'));
     expect(message, contains(r'*Tarifa referencial:* $25.000'));
     expect(message, contains('30-10-2026 a las 21:58'));
   });
