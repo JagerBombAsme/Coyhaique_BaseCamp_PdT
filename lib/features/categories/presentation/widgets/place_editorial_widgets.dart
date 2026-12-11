@@ -190,17 +190,33 @@ class PlaceHero extends StatelessWidget {
 // B. TRANSICIÓN EDITORIAL
 // =================================================================
 
-/// Franja bajo la foto: tipo de destino y la frase descriptiva si existe.
+/// Franja bajo la foto, en orden: tipo de destino, sello de verificación
+/// (si lo hay), dirección con su etiqueta y la frase descriptiva si existe.
 /// Va sobre el mismo fondo que el resto, sin tarjeta flotante.
 class PlaceLede extends StatelessWidget {
-  const PlaceLede({super.key, required this.kicker, this.lede});
+  const PlaceLede({
+    super.key,
+    required this.kicker,
+    this.lede,
+    this.seal,
+    this.addressLabel,
+    this.address,
+  });
 
   final String kicker;
   final String? lede;
 
+  /// Sello «Verificado por el establecimiento»; null si no corresponde.
+  final String? seal;
+
+  /// Etiqueta y valor de la dirección («Dirección»).
+  final String? addressLabel;
+  final String? address;
+
   @override
   Widget build(BuildContext context) {
     final hasLede = placeHasText(lede);
+    final hasAddress = placeHasText(address);
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -213,6 +229,39 @@ class PlaceLede extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BcKicker(kicker),
+          if (seal != null) ...[
+            const SizedBox(height: BcSpace.s3),
+            PlaceVerifiedSeal(label: seal!),
+          ],
+          if (hasAddress) ...[
+            const SizedBox(height: BcSpace.s4),
+            Text(
+              (addressLabel ?? '').toUpperCase(),
+              style: BcText.label(color: BcColors.muted),
+            ),
+            const SizedBox(height: BcSpace.s1),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(top: 2, end: 6),
+                  child: Icon(
+                    Icons.place_outlined,
+                    size: 18,
+                    color: BcColors.glacierDeep,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    address!.trim(),
+                    style: BcText.body(
+                      color: BcColors.ink,
+                    ).copyWith(fontSize: 16, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (hasLede) ...[
             const SizedBox(height: BcSpace.s3),
             Text(
@@ -227,6 +276,47 @@ class PlaceLede extends StatelessWidget {
           const SizedBox(height: 24),
           const Divider(height: 1, thickness: 1, color: BcColors.line),
         ],
+      ),
+    );
+  }
+}
+
+/// Sello de ficha validada por el propio establecimiento (HU-12): ícono y
+/// texto, no solo color, para que se entienda sin distinguir colores.
+class PlaceVerifiedSeal extends StatelessWidget {
+  const PlaceVerifiedSeal({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: BcColors.glacier.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(BcRadius.tag),
+          border: Border.all(color: BcColors.glacierDeep),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.verified_rounded,
+              size: 18,
+              color: BcColors.glacierDeep,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                style: BcText.label(color: BcColors.ink),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

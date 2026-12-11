@@ -391,7 +391,7 @@ class _TransferRequestScreenState
               Text(
                 fare == null
                     ? (isSpanish ? 'Por confirmar' : 'TBC')
-                    : formatClp(fare),
+                    : '${formatClp(fare)} ${isSpanish ? 'c/u' : 'each'}',
                 style: BcText.display(22, color: BcColors.onPhoto),
               ),
             ],

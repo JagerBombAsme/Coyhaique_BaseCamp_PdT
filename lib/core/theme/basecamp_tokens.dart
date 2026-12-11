@@ -165,8 +165,9 @@ abstract final class BcText {
   );
 }
 
-/// Tratamiento común de fotografía: desaturada a la mitad, +12 % de
-/// contraste y −8 % de brillo.
+/// Fotografías de la app. [filter] (desaturado a la mitad, +12 % de
+/// contraste y −8 % de brillo) ya no se aplica desde el 11-12-2026: las
+/// fotos se muestran con sus colores originales.
 abstract final class BcPhoto {
   static const ColorFilter filter = ColorFilter.matrix(<double>[
     0.5842, 0.4053, 0.0409, 0, -14.08, //

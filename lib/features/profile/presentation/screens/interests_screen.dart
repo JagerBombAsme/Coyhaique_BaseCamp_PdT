@@ -23,6 +23,7 @@ class InterestsScreen extends ConsumerWidget {
     final language = ref.watch(languageProvider).languageCode;
     final isSpanish = language == 'es';
     final interests = ref.watch(validInterestsProvider);
+    final isGuest = ref.watch(interestsOwnerProvider) == null;
     final categoriesAsync = ref.watch(mainCategoriesProvider);
     final top = MediaQuery.paddingOf(context).top;
 
@@ -72,9 +73,13 @@ class InterestsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              isSpanish
-                  ? 'Elige lo que te interesa. Se usa para proponerte itinerarios y destacar esas categorías en el inicio. Se guarda solo en este teléfono.'
-                  : 'Choose what you are interested in. It is used to suggest itineraries and highlight those categories on the home screen. It is stored only on this phone.',
+              isGuest
+                  ? (isSpanish
+                        ? 'Como invitado, tus intereses se usan solo mientras la app está abierta y no se guardan. Inicia sesión para guardarlos y destacar esas categorías en el inicio.'
+                        : 'As a guest, your interests are used only while the app is open and are not saved. Sign in to save them and highlight those categories on the home screen.')
+                  : (isSpanish
+                        ? 'Elige lo que te interesa. Se usa para proponerte itinerarios y destacar esas categorías en el inicio. Se guarda solo en este teléfono, en tu cuenta.'
+                        : 'Choose what you are interested in. It is used to suggest itineraries and highlight those categories on the home screen. It is stored only on this phone, for your account.'),
               style: BcText.body(),
             ),
             const SizedBox(height: 20),

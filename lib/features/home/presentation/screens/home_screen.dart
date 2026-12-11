@@ -15,6 +15,7 @@ import '../../../../core/local/catalog_download_consent.dart';
 import '../../../../core/local/catalog_status_provider.dart';
 import '../../../../core/models/category_model.dart';
 import '../../../../core/providers/auth/auth_user_provider.dart';
+import '../../../../core/providers/interests_provider.dart';
 import '../../../../core/providers/language_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../../core/theme/basecamp_tokens.dart';
@@ -569,30 +570,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       child: _SearchBar(isSpanish: isSpanish),
                     ),
                     const SizedBox(height: BcSpace.section),
-                    if (isLoggedIn) ...[
-                      for (final category in interestCategories) ...[
-                        _InterestSection(
-                          category: category,
-                          isSpanish: isSpanish,
-                          language: language,
-                        ),
-                        const SizedBox(height: BcSpace.section),
-                      ],
-                      if (interestCategories.isEmpty)
-                        _PersonalizeCta(
-                          message: isSpanish
-                              ? 'Aún no tienes intereses seleccionados.'
-                              : "You haven't selected any interests yet.",
-                          actionLabel: isSpanish
-                              ? 'Selecciona tus intereses'
-                              : 'Choose your interests',
-                          onTap: () => context.push(interestsRoute),
-                        ),
-                    ] else ...[
+                    _RecommendedOfTheDay(isSpanish: isSpanish),
+                    if (isLoggedIn && interestCategories.isEmpty)
                       _PersonalizeCta(
                         message: isSpanish
-                            ? 'Selecciona tus intereses y personaliza tu app iniciando sesión.'
-                            : 'Choose your interests and personalize your app by signing in.',
+                            ? 'Elige tus intereses y los destacaremos en tu inicio.'
+                            : 'Choose your interests and we will highlight them on your home screen.',
+                        actionLabel: isSpanish
+                            ? 'Selecciona tus intereses'
+                            : 'Choose your interests',
+                        onTap: () => context.push(interestsRoute),
+                      )
+                    else if (!isLoggedIn) ...[
+                      _PersonalizeCta(
+                        message: isSpanish
+                            ? 'Inicia sesión para elegir tus intereses y personalizar este inicio.'
+                            : 'Sign in to choose your interests and personalize this screen.',
                         actionLabel: isSpanish ? 'Iniciar sesión' : 'Sign in',
                         onTap: () => context.push('/auth'),
                       ),
@@ -996,38 +989,6 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-/// Encabezado de sección con la cantidad en la misma línea:
-/// «TOURS : 3 actividades disponibles».
-class _InlineSectionHeader extends StatelessWidget {
-  const _InlineSectionHeader({required this.title, required this.detail});
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: '${title.toUpperCase()} : ',
-                style: BcText.display(30, color: BcColors.ink),
-              ),
-              TextSpan(
-                text: detail,
-                style: BcText.body(color: BcColors.glacierDeep),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Estado y descarga del catálogo sin conexión (tarjeta oscura).
 class _OfflineTile extends ConsumerWidget {
   const _OfflineTile({required this.isSpanish, this.compact = false});
@@ -1128,58 +1089,51 @@ Future<void> downloadOfflineCatalog(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Tours de una categoría de interés elegida por el usuario.
-class _InterestSection extends ConsumerWidget {
-  const _InterestSection({
-    required this.category,
-    required this.isSpanish,
-    required this.language,
-  });
-  final CategoryModel category;
+/// Recomendado del día: por ahora sin reglas de recomendación. Muestra una
+/// ficha validada por el propio establecimiento (nivel «establecimiento»);
+/// si hay varias, rota una por día. Se oculta si no hay ninguna. El sello
+/// de verificación se muestra solo dentro de la ficha.
+class _RecommendedOfTheDay extends ConsumerWidget {
+  const _RecommendedOfTheDay({required this.isSpanish});
   final bool isSpanish;
-  final String language;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Un interés es una categoría principal: sus lugares pueden estar
-    // asignados a sus subcategorías, igual que en la pantalla de categoría.
-    final allCategories =
-        ref.watch(places.categoriesProvider).valueOrNull ?? const [];
-    final ids = <String>{
-      category.id,
-      for (final c in allCategories)
-        if (c.parentId == category.id) c.id,
-    };
     final places_ = ref.watch(places.placesProvider).valueOrNull ?? const [];
     final activities_ =
         ref.watch(places.activitiesProvider).valueOrNull ?? const [];
-    final items = [
-      ...places_,
-      ...activities_,
-    ].where((p) => ids.contains(p.categoryId)).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _InlineSectionHeader(
-          title: category.getNombre(language),
-          detail: isSpanish
-              ? '${items.length} ${items.length == 1 ? 'lugar' : 'lugares'}'
-              : '${items.length} ${items.length == 1 ? 'place' : 'places'}',
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: BcTourCard.height,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
+    final verified = {
+      for (final p in [...places_, ...activities_])
+        if (p.isActive && p.isVerifiedByEstablishment) p.id: p,
+    }.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    if (verified.isEmpty) return const SizedBox.shrink();
+
+    final now = DateTime.now();
+    final dayOfYear = now.difference(DateTime(now.year)).inDays;
+    final place = verified[dayOfYear % verified.length];
+    final subtitle = place.getSubtitle(isSpanish);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BcSpace.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final place = items[index];
-              final subtitle = place.getSubtitle(isSpanish);
-              return BcTourCard(
-                key: ValueKey(place.id),
+            child: Semantics(
+              header: true,
+              child: Text(
+                isSpanish ? 'RECOMENDADO DEL DÍA' : 'TODAY\'S PICK',
+                style: BcText.display(30, color: BcColors.ink),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+            child: LayoutBuilder(
+              builder: (context, constraints) => BcTourCard(
+                width: constraints.maxWidth,
                 title: place.getTitle(isSpanish),
                 image: place.imageUrl ?? '',
                 metrics: [
@@ -1187,14 +1141,15 @@ class _InterestSection extends ConsumerWidget {
                     BcMetric(Icons.place_outlined, subtitle),
                 ],
                 onTap: () => context.push('/attractions/${place.id}'),
-              );
-            },
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
+
 
 /// Mensaje con un botón (iniciar sesión o elegir intereses).
 class _PersonalizeCta extends StatelessWidget {
@@ -1282,7 +1237,12 @@ class _ExploreBand extends ConsumerWidget {
   final Function(String route) onCategoryTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final interests = ref.watch(places.validInterestsProvider);
+    // Los chips se destacan solo con una cuenta: como invitado, los intereses
+    // valen para «Arma tu día» y no personalizan el inicio.
+    final hasAccount = ref.watch(interestsOwnerProvider) != null;
+    final interests = hasAccount
+        ? ref.watch(places.validInterestsProvider)
+        : const <String>{};
     // Mismo gris del fondo: EXPLORAR se integra a la pantalla, sin tarjeta.
     return ColoredBox(
       color: BcColors.fog,
@@ -1327,31 +1287,39 @@ class _ExploreBand extends ConsumerWidget {
               ),
             ),
 
-            const SizedBox(height: 40),
-            SizedBox(
-              height: 46,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: categories.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return BcCategoryChip(
-                      icon: Icons.apps_rounded,
-                      label: isSpanish ? 'Todo' : 'All',
-                      onTap: () => onCategoryTap('todos'),
-                    );
-                  }
-                  final category = categories[index - 1];
-                  return BcCategoryChip(
-                    icon: category.icon,
-                    label: _exploreLabel(category, language),
-                    highlighted: interests.contains(category.id),
-                    onTap: () => onCategoryTap(category.route),
-                  );
-                },
+            const SizedBox(height: 32),
+            // Tipos de lugares en cuadrícula de tres columnas (11-12-2026),
+            // con el mismo estilo de botón que tenía la fila deslizable.
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: categories.length + 1,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 46,
               ),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return BcCategoryChip(
+                    fill: true,
+                    icon: Icons.apps_rounded,
+                    label: isSpanish ? 'Todo' : 'All',
+                    onTap: () => onCategoryTap('todos'),
+                  );
+                }
+                final category = categories[index - 1];
+                return BcCategoryChip(
+                  key: ValueKey(category.id),
+                  fill: true,
+                  icon: category.icon,
+                  label: _exploreLabel(category, language),
+                  highlighted: interests.contains(category.id),
+                  onTap: () => onCategoryTap(category.route),
+                );
+              },
             ),
           ],
         ),

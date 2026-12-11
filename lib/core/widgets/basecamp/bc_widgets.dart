@@ -103,7 +103,9 @@ class BcPhotoImage extends StatelessWidget {
                 errorBuilder: (_, _, _) => fallback,
               );
 
-        return ColorFiltered(colorFilter: BcPhoto.filter, child: image);
+        // Colores originales (11-12-2026): antes se aplicaba BcPhoto.filter
+        // (desaturado y oscurecido) y las fotos se veían apagadas.
+        return image;
       },
     );
   }
@@ -432,6 +434,7 @@ class BcCategoryChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.highlighted = false,
+    this.fill = false,
   });
 
   final IconData icon;
@@ -439,24 +442,36 @@ class BcCategoryChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool highlighted;
 
+  /// Ocupa todo el ancho disponible (celda de una cuadrícula): el contenido
+  /// va centrado y el texto se achica si no cabe, en vez de desbordarse.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
+    final text = Text(label, maxLines: 1, style: BcText.title());
     return BcPressable(
       onTap: onTap,
       semanticLabel: label,
       child: Container(
         height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: fill ? 10 : 16),
         decoration: BoxDecoration(
           color: highlighted ? BcColors.glacier : BcColors.fog,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment:
+              fill ? MainAxisAlignment.center : MainAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: BcColors.ink),
-            const SizedBox(width: 8),
-            Text(label, maxLines: 1, style: BcText.title()),
+            Icon(icon, size: fill ? 18 : 20, color: BcColors.ink),
+            SizedBox(width: fill ? 6 : 8),
+            if (fill)
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: text),
+              )
+            else
+              text,
           ],
         ),
       ),
@@ -545,13 +560,18 @@ class BcTourCard extends StatelessWidget {
     required this.onTap,
     this.tag,
     this.metrics = const [],
-  });
+    double? width,
+  }) : cardWidth = width ?? BcTourCard.width;
 
   final String title;
   final String image;
   final VoidCallback onTap;
   final String? tag;
   final List<BcMetric> metrics;
+
+  /// Ancho de esta tarjeta: [width] por defecto; más ancha cuando ocupa
+  /// sola una fila.
+  final double cardWidth;
 
   static const double width = 270;
   static const double height = 300;
@@ -562,7 +582,7 @@ class BcTourCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel: [title, ...metrics.map((m) => m.text)].join(', '),
       child: SizedBox(
-        width: width,
+        width: cardWidth,
         height: height,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(BcRadius.card),
