@@ -338,7 +338,7 @@ class _TransferRequestScreenState
               ),
             if (service.acceptsCard)
               TransferOption(
-                label: isSpanish ? 'Débito o crédito' : 'Debit or credit',
+                label: isSpanish ? 'Tarjeta' : 'Card',
                 selected: payment == TransferPayment.card,
                 inkSelected: true,
                 onTap: () =>

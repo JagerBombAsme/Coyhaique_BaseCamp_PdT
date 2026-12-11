@@ -439,7 +439,8 @@ class _TransferCard extends StatelessWidget {
 
     final payments = [
       if (service.acceptsCash) isSpanish ? 'Efectivo' : 'Cash',
-      if (service.acceptsCard) isSpanish ? 'Débito o crédito' : 'Debit or credit card',
+      if (service.acceptsCard)
+        isSpanish ? 'Tarjeta (débito o crédito)' : 'Card (debit or credit)',
     ].join(' · ');
 
     final contacts = <Widget>[
