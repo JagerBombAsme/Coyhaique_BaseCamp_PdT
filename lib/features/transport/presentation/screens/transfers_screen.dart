@@ -44,7 +44,7 @@ class TransfersScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: BcColors.fog,
         body: BcBackOnScroll(
-          collapseAt: 320 - BcScrollBackBar.height,
+          collapseAt: 240 - BcScrollBackBar.height,
           title: 'Transfer',
           backLabel: isSpanish ? 'Volver' : 'Back',
           onBack: () => context.pop(),
@@ -58,7 +58,7 @@ class TransfersScreen extends ConsumerWidget {
             slivers: [
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: 320 + topPadding,
+                  height: 240 + topPadding,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -166,6 +166,10 @@ class TransfersScreen extends ConsumerWidget {
                 ),
               ),
 
+              // Empresas y botón de solicitud arriba, justo después de la
+              // información corta (11-12-2026); el resto va debajo.
+              ..._companySlivers(context, ref, isSpanish, toAirport, transfersAsync),
+
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -213,22 +217,18 @@ class TransfersScreen extends ConsumerWidget {
                 ),
               ),
 
-              if (toAirport)
-                ..._companySlivers(context, ref, isSpanish, toAirport, transfersAsync)
-              else ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BcSpace.gutter,
-                    BcSpace.section,
-                    BcSpace.gutter,
-                    0,
+              if (!toAirport)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BcSpace.gutter,
+                      BcSpace.section,
+                      BcSpace.gutter,
+                      0,
+                    ),
+                    child: _CounterGuide(isSpanish: isSpanish),
                   ),
-                  child: _CounterGuide(isSpanish: isSpanish),
                 ),
-              ),
-                ..._companySlivers(context, ref, isSpanish, toAirport, transfersAsync),
-              ],
 
               SliverToBoxAdapter(
                 child: Padding(
@@ -511,6 +511,16 @@ class _TransferCard extends StatelessWidget {
                 ? (isSpanish ? 'Por confirmar' : 'To be confirmed')
                 : payments,
           ),
+          // Primero lo esencial y el botón; el detalle va debajo.
+          if (onPrepare != null) ...[
+            const SizedBox(height: BcSpace.s3),
+            BcButton(
+              label: isSpanish ? 'Preparar solicitud' : 'Prepare request',
+              icon: Icons.chevron_right_rounded,
+              onPressed: onPrepare,
+            ),
+          ],
+          const SizedBox(height: BcSpace.s3),
           TransferInfoRow(
             label: isSpanish ? 'Capacidad' : 'Capacity',
             value: service.capacity == null
@@ -556,14 +566,6 @@ class _TransferCard extends StatelessWidget {
               spacing: BcSpace.s2,
               runSpacing: BcSpace.s2,
               children: contacts,
-            ),
-          ],
-          if (onPrepare != null) ...[
-            const SizedBox(height: BcSpace.s4),
-            BcButton(
-              label: isSpanish ? 'Preparar solicitud' : 'Prepare request',
-              icon: Icons.chevron_right_rounded,
-              onPressed: onPrepare,
             ),
           ],
         ],
