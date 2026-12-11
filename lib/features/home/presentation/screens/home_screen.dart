@@ -15,10 +15,12 @@ import '../../../../core/local/catalog_download_consent.dart';
 import '../../../../core/local/catalog_status_provider.dart';
 import '../../../../core/models/category_model.dart';
 import '../../../../core/providers/auth/auth_user_provider.dart';
+import '../../../../core/providers/interests_provider.dart';
 import '../../../../core/providers/language_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../../core/theme/basecamp_tokens.dart';
 import '../../../../core/widgets/basecamp/bc_widgets.dart';
+import '../../../categories/data/models/place_dto.dart';
 import '../../../categories/data/providers/places_provider.dart' as places;
 import '../../../categories/presentation/widgets/place_search_delegate.dart';
 import '../../../profile/presentation/screens/interests_screen.dart';
@@ -569,7 +571,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       child: _SearchBar(isSpanish: isSpanish),
                     ),
                     const SizedBox(height: BcSpace.section),
-                    if (isLoggedIn) ...[
+                    if (isLoggedIn && interestCategories.isNotEmpty) ...[
                       for (final category in interestCategories) ...[
                         _InterestSection(
                           category: category,
@@ -578,26 +580,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ),
                         const SizedBox(height: BcSpace.section),
                       ],
-                      if (interestCategories.isEmpty)
+                    ] else ...[
+                      // Invitado, o cuenta sin intereses: el inicio muestra
+                      // lugares reales del catálogo en vez de quedar vacío
+                      // (11-12-2026).
+                      _SuggestedSections(
+                        categories: categoryList,
+                        isSpanish: isSpanish,
+                        language: language,
+                      ),
+                      if (isLoggedIn)
                         _PersonalizeCta(
                           message: isSpanish
-                              ? 'Aún no tienes intereses seleccionados.'
-                              : "You haven't selected any interests yet.",
+                              ? 'Elige tus intereses y este inicio mostrará primero lo que te gusta.'
+                              : 'Choose your interests and this screen will show what you like first.',
                           actionLabel: isSpanish
                               ? 'Selecciona tus intereses'
                               : 'Choose your interests',
                           onTap: () => context.push(interestsRoute),
+                        )
+                      else ...[
+                        _PersonalizeCta(
+                          message: isSpanish
+                              ? 'Inicia sesión para elegir tus intereses y personalizar este inicio.'
+                              : 'Sign in to choose your interests and personalize this screen.',
+                          actionLabel: isSpanish ? 'Iniciar sesión' : 'Sign in',
+                          onTap: () => context.push('/auth'),
                         ),
-                    ] else ...[
-                      _PersonalizeCta(
-                        message: isSpanish
-                            ? 'Selecciona tus intereses y personaliza tu app iniciando sesión.'
-                            : 'Choose your interests and personalize your app by signing in.',
-                        actionLabel: isSpanish ? 'Iniciar sesión' : 'Sign in',
-                        onTap: () => context.push('/auth'),
-                      ),
-                      const SizedBox(height: BcSpace.section),
-                      const _CoyhaiqueCarousel(),
+                        const SizedBox(height: BcSpace.section),
+                        const _CoyhaiqueCarousel(),
+                      ],
                     ],
                   ],
                 ),
@@ -1167,30 +1179,90 @@ class _InterestSection extends ConsumerWidget {
               : '${items.length} ${items.length == 1 ? 'place' : 'places'}',
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          height: BcTourCard.height,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
+        // Con un solo lugar, la tarjeta ocupa todo el ancho: una tarjeta
+        // angosta con espacio vacío al lado se veía incompleta.
+        if (items.length == 1)
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final place = items[index];
-              final subtitle = place.getSubtitle(isSpanish);
-              return BcTourCard(
-                key: ValueKey(place.id),
-                title: place.getTitle(isSpanish),
-                image: place.imageUrl ?? '',
-                metrics: [
-                  if (subtitle.isNotEmpty)
-                    BcMetric(Icons.place_outlined, subtitle),
-                ],
-                onTap: () => context.push('/attractions/${place.id}'),
-              );
-            },
+            child: LayoutBuilder(
+              builder: (context, constraints) => _card(
+                context,
+                items.first,
+                width: constraints.maxWidth,
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            height: BcTourCard.height,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => _card(context, items[index]),
+            ),
           ),
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context, PlaceDto place, {double? width}) {
+    final subtitle = place.getSubtitle(isSpanish);
+    return BcTourCard(
+      key: ValueKey(place.id),
+      width: width ?? BcTourCard.width,
+      title: place.getTitle(isSpanish),
+      image: place.imageUrl ?? '',
+      metrics: [
+        if (subtitle.isNotEmpty) BcMetric(Icons.place_outlined, subtitle),
+      ],
+      onTap: () => context.push('/attractions/${place.id}'),
+    );
+  }
+}
+
+/// Secciones del inicio cuando no hay intereses elegidos (invitado o cuenta
+/// nueva): qué visitar, qué hacer y qué comer, con lugares del catálogo.
+/// Cada sección se oculta sola si su categoría no tiene lugares.
+class _SuggestedSections extends StatelessWidget {
+  const _SuggestedSections({
+    required this.categories,
+    required this.isSpanish,
+    required this.language,
+  });
+  final List<CategoryModel> categories;
+  final bool isSpanish;
+  final String language;
+
+  static const List<String> _groups = ['atractivo', 'actividad', 'gastronomia'];
+
+  @override
+  Widget build(BuildContext context) {
+    String groupOf(CategoryModel c) =>
+        (c.groupType ?? c.route).trim().toLowerCase();
+    final suggested = [
+      for (final group in _groups)
+        ...categories.where((c) => groupOf(c) == group).take(1),
+    ];
+    if (suggested.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+          child: BcKicker(isSpanish ? 'Para empezar' : 'To get started'),
         ),
+        const SizedBox(height: 12),
+        for (final category in suggested) ...[
+          _InterestSection(
+            category: category,
+            isSpanish: isSpanish,
+            language: language,
+          ),
+          const SizedBox(height: BcSpace.section),
+        ],
       ],
     );
   }
@@ -1282,7 +1354,12 @@ class _ExploreBand extends ConsumerWidget {
   final Function(String route) onCategoryTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final interests = ref.watch(places.validInterestsProvider);
+    // Los chips se destacan solo con una cuenta: como invitado, los intereses
+    // valen para «Arma tu día» y no personalizan el inicio.
+    final hasAccount = ref.watch(interestsOwnerProvider) != null;
+    final interests = hasAccount
+        ? ref.watch(places.validInterestsProvider)
+        : const <String>{};
     // Mismo gris del fondo: EXPLORAR se integra a la pantalla, sin tarjeta.
     return ColoredBox(
       color: BcColors.fog,

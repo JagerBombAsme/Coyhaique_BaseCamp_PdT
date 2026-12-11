@@ -545,13 +545,18 @@ class BcTourCard extends StatelessWidget {
     required this.onTap,
     this.tag,
     this.metrics = const [],
-  });
+    double? width,
+  }) : cardWidth = width ?? BcTourCard.width;
 
   final String title;
   final String image;
   final VoidCallback onTap;
   final String? tag;
   final List<BcMetric> metrics;
+
+  /// Ancho de esta tarjeta: [width] por defecto; más ancha cuando ocupa
+  /// sola una fila.
+  final double cardWidth;
 
   static const double width = 270;
   static const double height = 300;
@@ -562,7 +567,7 @@ class BcTourCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel: [title, ...metrics.map((m) => m.text)].join(', '),
       child: SizedBox(
-        width: width,
+        width: cardWidth,
         height: height,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(BcRadius.card),

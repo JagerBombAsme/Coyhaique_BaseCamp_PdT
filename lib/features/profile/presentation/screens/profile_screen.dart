@@ -316,7 +316,8 @@ class _GuestProfile extends StatelessWidget {
           ),
         ),
         _SectionLabel(isSpanish ? 'Preferencias' : 'Preferences'),
-        _PreferencesGroup(isSpanish: isSpanish, includeInterests: true),
+        // Sin «Mis intereses»: como invitado no se guardan (11-12-2026).
+        _PreferencesGroup(isSpanish: isSpanish, includeInterests: false),
         _SectionLabel(isSpanish ? 'Información legal' : 'Legal'),
         _LegalGroup(isSpanish: isSpanish),
       ],
