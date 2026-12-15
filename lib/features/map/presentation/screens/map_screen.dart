@@ -1496,10 +1496,18 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   )
                 // Tarjeta flotante del lugar elegido (marcador o buscador), de
                 // lado a lado: sin botones de zoom, ubicación ni estilo.
-                : SizedBox(
+                : Column(
                     key: const ValueKey('place-bottom'),
-                    width: double.infinity,
-                    child: _buildPreviewCard(),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _buildMyLocationButton(),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: _buildPreviewCard(),
+                      ),
+                    ],
                   ),
           ),
         ),
@@ -1792,6 +1800,16 @@ class _MapScreenState extends ConsumerState<MapScreen>
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildMyLocationButton() {
+    return _circleButton(
+      child: IconButton(
+        tooltip: _isSpanish ? 'Mi ubicación' : 'My location',
+        icon: const Icon(Icons.my_location, color: AppTheme.primaryDark),
+        onPressed: _goToMyLocation,
+      ),
     );
   }
 
