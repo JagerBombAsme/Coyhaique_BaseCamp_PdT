@@ -571,7 +571,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     const SizedBox(height: BcSpace.section),
                     _RecommendedOfTheDay(isSpanish: isSpanish),
-                    if (isLoggedIn && interestCategories.isEmpty)
+                    if (isLoggedIn && interestCategories.isNotEmpty)
+                      _InterestsBand(
+                        isSpanish: isSpanish,
+                        language: language,
+                        categories: interestCategories,
+                        onCategoryTap: widget.onNavigate,
+                      )
+                    // Si la cuenta tiene intereses pero las categorías aún no
+                    // cargan, no se le pide elegirlos de nuevo.
+                    else if (isLoggedIn && interestIds.isEmpty)
                       _PersonalizeCta(
                         message: isSpanish
                             ? 'Elige tus intereses y los destacaremos en tu inicio.'
@@ -1180,6 +1189,54 @@ class _PersonalizeCta extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// «Tus intereses»: las categorías que eligió la cuenta, a la vista en el
+/// inicio. Un toque abre la categoría; «Editar» abre la pantalla de
+/// intereses. Antes solo se notaban por el color de los botones de EXPLORAR.
+class _InterestsBand extends StatelessWidget {
+  const _InterestsBand({
+    required this.isSpanish,
+    required this.language,
+    required this.categories,
+    required this.onCategoryTap,
+  });
+  final bool isSpanish;
+  final String language;
+  final List<CategoryModel> categories;
+  final Function(String route) onCategoryTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BcSectionHeader(
+          title: isSpanish ? 'Tus intereses' : 'Your interests',
+          actionLabel: isSpanish ? 'Editar' : 'Edit',
+          onAction: () => context.push(interestsRoute),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.gutter),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final category in categories)
+                BcCategoryChip(
+                  key: ValueKey(category.id),
+                  icon: category.icon,
+                  label: category.getNombre(language),
+                  highlighted: true,
+                  onTap: () => onCategoryTap(category.route),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
